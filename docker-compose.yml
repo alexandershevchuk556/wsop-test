@@ -1,0 +1,57 @@
+version: '3.8'
+
+networks:
+  wsop:
+    driver: bridge
+
+services:
+  # PHP-FPM сервис
+  laravel-php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: laravel-php
+    volumes:
+      - ./src:/var/www/html
+    ports:
+      - "9000:9000"
+    networks:
+      - wsop
+    depends_on:
+      - mysql
+  # Nginx сервер
+  nginx:
+    image: nginx:alpine
+    container_name: laravel-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./src:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - laravel-php
+    networks:
+      - wsop
+
+  # MySQL база данных
+  mysql:
+    image: mysql:8.0
+    container_name: laravel-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./storage/docker/mysql:/var/lib/mysql
+    networks:
+      - wsop
+
+volumes:
+  mysql_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./storage/docker/mysql
